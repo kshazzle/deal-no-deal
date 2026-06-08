@@ -1,36 +1,53 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Transfer Deal or No Deal
 
-## Getting Started
+Build a five-player football squad through a transfer window game show. Ten briefcases per position — pick, negotiate, and rate your window.
 
-First, run the development server:
+## How to play
+
+1. **Pick a briefcase** (1–10) for each position: striker, winger, midfielder, full-back, centre-back
+2. **The Banker calls** with a counter-offer player
+3. After your first pick, choose **Keep case** or **Listen to offer**
+4. If you listen, choose **Take deal** or **Pick again** (one final repick)
+5. See what you missed, then move to the next position
+6. Get a squad rating when the window closes — share your squad or save to the leaderboard
+
+## Tech stack
+
+- Next.js 16 · Tailwind CSS
+- Supabase leaderboard (optional)
+- Vercel deployment
+
+## Setup
 
 ```bash
+npm install
+cp .env.example .env.local
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+```env
+NEXT_PUBLIC_SUPABASE_URL=...
+NEXT_PUBLIC_SUPABASE_ANON_KEY=...
+```
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Deploy
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+npx vercel
+```
 
-## Learn More
+## Testing
 
-To learn more about Next.js, take a look at the following resources:
+```bash
+npm run test:e2e
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+BrowserStack (optional): set `BROWSERSTACK_USERNAME` and `BROWSERSTACK_ACCESS_KEY`, then `npm run test:e2e:browserstack`.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Third-party assets
 
-## Deploy on Vercel
+Player photos are fetched at runtime from [TheSportsDB](https://www.thesportsdb.com/) (free API key). Bundled photo URL overrides are public image links only — no credentials.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## License
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+[MIT](LICENSE) — see [LICENSE](LICENSE) for details.
