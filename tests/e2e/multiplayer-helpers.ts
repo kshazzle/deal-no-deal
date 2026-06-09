@@ -38,13 +38,7 @@ export async function createLobbyViaApi(
   });
   expect(res.ok()).toBeTruthy();
   const data = (await res.json()) as LobbyApiPayload;
-  return {
-    lobbyId: data.lobbyId,
-    code: data.code,
-    playerId: data.playerId,
-    displayName,
-    ...data,
-  };
+  return { ...data, displayName };
 }
 
 export async function joinLobbyViaApi(
