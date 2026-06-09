@@ -224,11 +224,11 @@ export async function resolvePlayerAssets(
       match?.strCutout?.trim() || match?.strThumb?.trim() || null;
 
     let clubLogoUrl: string | null = null;
-    if (match?.idTeam) {
-      clubLogoUrl = await lookupTeamBadge(match.idTeam);
-    }
-    if (!clubLogoUrl && club && club !== "Free Agent") {
+    if (club && club !== "Free Agent") {
       clubLogoUrl = await searchTeamBadge(club);
+    }
+    if (!clubLogoUrl && match?.idTeam) {
+      clubLogoUrl = await lookupTeamBadge(match.idTeam);
     }
 
     const payload = { photoUrl, clubLogoUrl };

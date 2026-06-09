@@ -8,7 +8,7 @@ export const CLUB_ALIASES: Record<string, string> = {
   "Dortmund": "Borussia Dortmund",
   "Inter": "Inter Milan",
   "Milan": "AC Milan",
-  "PSG": "Paris SG",
+  "PSG": "Paris Saint-Germain",
   "Bayern": "Bayern Munich",
   "Brighton": "Brighton and Hove Albion",
   "Wolves": "Wolverhampton Wanderers",

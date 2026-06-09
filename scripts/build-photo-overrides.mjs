@@ -117,10 +117,9 @@ async function lookupPlayer(name, club) {
   if (!match) return { photoUrl: null, clubLogoUrl: null };
 
   let clubLogoUrl = null;
-  if (match.idTeam) {
+  if (club && club !== "Free Agent") {
     try {
-      const team = await fetchJson(`${API}/lookupteam.php?id=${match.idTeam}`);
-      clubLogoUrl = team.teams?.[0]?.strBadge ?? null;
+      clubLogoUrl = await lookupClubBadge(club);
     } catch {
       /* ignore */
     }
@@ -130,6 +129,17 @@ async function lookupPlayer(name, club) {
     photoUrl: match.strCutout?.trim() || match.strThumb?.trim() || null,
     clubLogoUrl,
   };
+}
+
+async function lookupClubBadge(club) {
+  const query = CLUB_ALIASES[club] ?? club;
+  const data = await fetchJson(
+    `${API}/searchteams.php?t=${encodeURIComponent(query)}`,
+  );
+  const teams = data.teams ?? [];
+  const match =
+    teams.find((t) => clubMatches(t.strTeam ?? "", club)) ?? teams[0];
+  return match?.strBadge ?? null;
 }
 
 async function main() {
