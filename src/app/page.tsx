@@ -21,6 +21,13 @@ export default function Home() {
           </div>
           <div className="flex items-center gap-4">
             <Link
+              href="/lobby/create"
+              data-testid="multiplayer-link"
+              className="rounded-lg border border-amber-600/40 bg-amber-950/40 px-3 py-2 text-xs font-semibold text-amber-400 transition hover:border-amber-500/60 hover:bg-amber-900/40 hover:text-amber-300"
+            >
+              👥 Multiplayer
+            </Link>
+            <Link
               href="/leaderboard"
               data-testid="leaderboard-link"
               className="rounded-lg border border-emerald-700/40 bg-emerald-950/40 px-3 py-2 text-xs font-semibold text-emerald-400 transition hover:border-emerald-600/60 hover:bg-emerald-900/40 hover:text-emerald-300"

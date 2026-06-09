@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Analytics } from "@vercel/analytics/next";
 import { Bebas_Neue, Inter } from "next/font/google";
 import "./globals.css";
 
@@ -35,6 +36,7 @@ export default function RootLayout({
         className={`${inter.variable} ${bebas.variable} min-h-screen bg-zinc-950 font-sans antialiased`}
       >
         {children}
+        <Analytics />
       </body>
     </html>
   );
