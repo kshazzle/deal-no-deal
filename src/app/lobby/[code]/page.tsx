@@ -30,6 +30,7 @@ export default function LobbyPage() {
   const [lobbyId, setLobbyId] = useState<string | null>(null);
   const [displayName, setDisplayName] = useState("");
   const [joining, setJoining] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [needsJoin, setNeedsJoin] = useState(false);
 
@@ -37,6 +38,10 @@ export default function LobbyPage() {
     if (!code) return;
 
     async function init() {
+      setLoading(true);
+      setError(null);
+      setNeedsJoin(false);
+
       const remembered = getRememberedLobbyPlayer(code);
       const pid = remembered ?? getOrCreatePlayerId();
 
@@ -45,7 +50,9 @@ export default function LobbyPage() {
           `/api/lobby/state?code=${encodeURIComponent(code)}&playerId=${encodeURIComponent(pid)}`,
         );
         if (!res.ok) {
-          setError("Lobby not found");
+          setError(
+            "This lobby code is not active. Ask the host for the link again, or create a new lobby.",
+          );
           return;
         }
 
@@ -62,7 +69,9 @@ export default function LobbyPage() {
         setPlayerId(pid);
         setNeedsJoin(true);
       } catch {
-        setError("Failed to load lobby");
+        setError("Failed to load lobby. Check your connection and try again.");
+      } finally {
+        setLoading(false);
       }
     }
 
@@ -131,9 +140,23 @@ export default function LobbyPage() {
 
   if (!snapshot || !playerId || !lobbyId) {
     return (
-      <p className="text-center text-zinc-400">
-        {error ?? "Loading lobby…"}
-      </p>
+      <div className="mx-auto max-w-md space-y-4 text-center">
+        <p className="text-zinc-400">{loading ? "Loading lobby…" : error}</p>
+        {!loading && error && (
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="rounded-xl border border-zinc-600 px-4 py-2 text-sm text-zinc-200 hover:bg-zinc-800"
+          >
+            Retry
+          </button>
+        )}
+        {!loading && (
+          <Link href="/lobby/create" className="block text-sm text-emerald-400">
+            Create a new lobby
+          </Link>
+        )}
+      </div>
     );
   }
 
