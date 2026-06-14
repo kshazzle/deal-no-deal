@@ -26,6 +26,34 @@ function takenNumbers(taken: TakenCase[]): number[] {
   return taken.map((t) => t.caseNumber);
 }
 
+/** Cases that must stay visually open for everyone (picked / revealed this round). */
+export function getRevealedCaseNumbers(
+  takenCases: TakenCase[],
+  players: LobbyPlayerRow[],
+): number[] {
+  const nums = new Set(takenNumbers(takenCases));
+  for (const player of players) {
+    if (player.pending_case !== null) {
+      nums.add(player.pending_case);
+    }
+  }
+  return [...nums].sort((a, b) => a - b);
+}
+
+export function mergeTakenCases(
+  current: TakenCase[],
+  incoming: TakenCase[],
+): TakenCase[] {
+  const byCase = new Map<number, TakenCase>();
+  for (const taken of current) {
+    byCase.set(taken.caseNumber, taken);
+  }
+  for (const taken of incoming) {
+    byCase.set(taken.caseNumber, taken);
+  }
+  return [...byCase.values()].sort((a, b) => a.caseNumber - b.caseNumber);
+}
+
 function allSquadNames(players: LobbyPlayerRow[]): string[] {
   return players.flatMap((p) => p.squad.map((s) => s.name));
 }
@@ -493,8 +521,6 @@ function applyDeclineDeal(
     throw new LobbyActionError("No banker decision pending");
   }
 
-  const newTaken = lobby.taken_cases.filter((t) => t.playerId !== playerId);
-
   const updatedPlayer: LobbyPlayerRow = {
     ...player,
     personal_phase: "declined",
@@ -510,7 +536,6 @@ function applyDeclineDeal(
   const nextSnapshot: LobbySnapshot = {
     lobby: {
       ...lobby,
-      taken_cases: newTaken,
       host_message: `${player.display_name} will pick again from the pool.`,
     },
     players: nextPlayers,

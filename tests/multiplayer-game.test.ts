@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   applyLobbyAction,
+  getRevealedCaseNumbers,
   LobbyActionError,
+  mergeTakenCases,
   startLobbyGame,
 } from "../src/lib/multiplayer-game";
 import type { LobbyPlayerRow, LobbyRow } from "../src/lib/lobby-types";
@@ -136,9 +138,27 @@ describe("multiplayer-game", () => {
 
     assert.equal(state.lobby.lobby_phase, "repick");
     assert.equal(state.lobby.turn_seat, 0);
+    assert.deepEqual(state.lobby.taken_cases.map((t) => t.caseNumber), [1, 2]);
     assert.equal(
       state.players.find((p) => p.id === "p1")?.personal_phase,
       "repick",
+    );
+  });
+
+  it("picked cases stay open and cannot be picked again", () => {
+    const p1 = makePlayer("p1", 0, "Alice");
+    const p2 = makePlayer("p2", 1, "Bob");
+    let state = startLobbyGame(waitingLobby([p1, p2]));
+
+    state = applyLobbyAction(state, "p1", { type: "PICK", caseNumber: 3 });
+    state = applyLobbyAction(state, "p2", { type: "PICK", caseNumber: 4 });
+    state = applyLobbyAction(state, "p1", { type: "REPICK" });
+    state = applyLobbyAction(state, "p2", { type: "KEEP_CASE" });
+
+    assert.throws(
+      () => applyLobbyAction(state, "p1", { type: "PICK", caseNumber: 3 }),
+      (err: unknown) =>
+        err instanceof LobbyActionError && /already taken/i.test(err.message),
     );
   });
 
@@ -153,6 +173,28 @@ describe("multiplayer-game", () => {
       () => applyLobbyAction(state, "p2", { type: "PICK", caseNumber: 3 }),
       (err: unknown) =>
         err instanceof LobbyActionError && /already taken/i.test(err.message),
+    );
+  });
+
+  it("revealed cases include pending picks before lobby sync", () => {
+    const p1 = makePlayer("p1", 0, "Alice", { pending_case: 5 });
+    const p2 = makePlayer("p2", 1, "Bob");
+
+    assert.deepEqual(
+      getRevealedCaseNumbers([{ caseNumber: 2, playerId: "p2" }], [p1, p2]),
+      [2, 5],
+    );
+  });
+
+  it("mergeTakenCases keeps all opened cases", () => {
+    const merged = mergeTakenCases(
+      [{ caseNumber: 1, playerId: "p1" }],
+      [{ caseNumber: 2, playerId: "p2" }],
+    );
+
+    assert.deepEqual(
+      merged.map((t) => t.caseNumber),
+      [1, 2],
     );
   });
 });

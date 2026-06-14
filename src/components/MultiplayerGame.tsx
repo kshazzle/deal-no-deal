@@ -14,7 +14,10 @@ import {
   apiStartLobby,
   isLobbyRealtimeConfigured,
 } from "@/lib/lobby-client";
-import { getLobbyRankings } from "@/lib/multiplayer-game";
+import {
+  getLobbyRankings,
+  getRevealedCaseNumbers,
+} from "@/lib/multiplayer-game";
 import type { LobbyPlayerRow, LobbySnapshot, TakenCase } from "@/lib/lobby-types";
 import { useLobbyState } from "@/lib/lobby-realtime";
 import {
@@ -103,6 +106,7 @@ function PlayerCard({
 function MultiplayerCaseGrid({
   cases,
   takenCases,
+  revealedCases,
   lockedCase,
   revealAll,
   onPick,
@@ -111,6 +115,7 @@ function MultiplayerCaseGrid({
 }: {
   cases: CaseOption[];
   takenCases: TakenCase[];
+  revealedCases: number[];
   lockedCase: number | null;
   revealAll: boolean;
   onPick?: (n: number) => void;
@@ -123,10 +128,15 @@ function MultiplayerCaseGrid({
       const p = players.find((pl) => pl.id === t.playerId);
       map.set(t.caseNumber, p?.display_name ?? "?");
     }
+    for (const p of players) {
+      if (p.pending_case !== null && !map.has(p.pending_case)) {
+        map.set(p.pending_case, p.display_name);
+      }
+    }
     return map;
   }, [takenCases, players]);
 
-  const openedCases = takenCases.map((t) => t.caseNumber);
+  const openedCases = revealedCases;
 
   return (
     <div className="grid grid-cols-5 gap-2 sm:gap-3">
@@ -278,6 +288,14 @@ export default function MultiplayerGame({ initial, playerId, lobbyId }: Props) {
     }
     return list;
   }, [lobby, me]);
+
+  const revealedCases = useMemo(
+    () =>
+      lobby && players.length > 0
+        ? getRevealedCaseNumbers(lobby.taken_cases, players)
+        : [],
+    [lobby, players],
+  );
 
   useEffect(() => {
     if (visiblePlayers.length === 0) return;
@@ -535,6 +553,7 @@ export default function MultiplayerGame({ initial, playerId, lobbyId }: Props) {
             <MultiplayerCaseGrid
               cases={lobby.shared_cases}
               takenCases={lobby.taken_cases}
+              revealedCases={revealedCases}
               lockedCase={null}
               revealAll
               disabled
@@ -557,6 +576,7 @@ export default function MultiplayerGame({ initial, playerId, lobbyId }: Props) {
             <MultiplayerCaseGrid
               cases={lobby.shared_cases}
               takenCases={lobby.taken_cases}
+              revealedCases={revealedCases}
               lockedCase={lockedCase}
               revealAll={false}
               disabled={!pickingEnabled}

@@ -49,15 +49,21 @@ export async function loadLobbyByCode(
   return loadLobbySnapshot(lobbyRow.id);
 }
 
-async function saveLobbySnapshot(snapshot: LobbySnapshot): Promise<boolean> {
+async function saveLobbySnapshot(
+  snapshot: LobbySnapshot,
+  dirtyPlayerIds?: Set<string>,
+): Promise<boolean> {
   const supabase = getSupabaseServerClient();
   if (!supabase) return false;
 
   const now = new Date().toISOString();
   const { lobby, players } = snapshot;
+  const playersToSave = dirtyPlayerIds
+    ? players.filter((player) => dirtyPlayerIds.has(player.id))
+    : players;
 
-  for (const player of players) {
-    const { error: playerError } = await supabase
+  const playerUpdates = playersToSave.map((player) =>
+    supabase
       .from("lobby_players")
       .update({
         display_name: player.display_name,
@@ -72,15 +78,10 @@ async function saveLobbySnapshot(snapshot: LobbySnapshot): Promise<boolean> {
         final_score: player.final_score,
         last_seen_at: player.last_seen_at,
       })
-      .eq("id", player.id);
+      .eq("id", player.id),
+  );
 
-    if (playerError) {
-      console.error("Save player error:", playerError.message);
-      return false;
-    }
-  }
-
-  const { error: lobbyError } = await supabase
+  const lobbyUpdate = supabase
     .from("lobbies")
     .update({
       host_player_id: lobby.host_player_id,
@@ -99,12 +100,49 @@ async function saveLobbySnapshot(snapshot: LobbySnapshot): Promise<boolean> {
     })
     .eq("id", lobby.id);
 
-  if (lobbyError) {
-    console.error("Save lobby error:", lobbyError.message);
-    return false;
+  const results = await Promise.all([...playerUpdates, lobbyUpdate]);
+  for (const { error } of results) {
+    if (error) {
+      console.error("Save lobby snapshot error:", error.message);
+      return false;
+    }
   }
 
   return true;
+}
+
+function playerSnapshotChanged(
+  before: LobbySnapshot["players"][number],
+  after: LobbySnapshot["players"][number],
+): boolean {
+  return (
+    before.display_name !== after.display_name ||
+    before.seat_order !== after.seat_order ||
+    before.personal_phase !== after.personal_phase ||
+    before.pending_case !== after.pending_case ||
+    before.picked_this_round !== after.picked_this_round ||
+    before.final_score !== after.final_score ||
+    before.last_seen_at !== after.last_seen_at ||
+    JSON.stringify(before.pending_player) !==
+      JSON.stringify(after.pending_player) ||
+    JSON.stringify(before.banker_offer) !== JSON.stringify(after.banker_offer) ||
+    JSON.stringify(before.squad) !== JSON.stringify(after.squad) ||
+    JSON.stringify(before.round_results) !== JSON.stringify(after.round_results)
+  );
+}
+
+function getDirtyPlayerIds(
+  before: LobbySnapshot,
+  after: LobbySnapshot,
+): Set<string> {
+  const dirty = new Set<string>();
+  for (const player of after.players) {
+    const prev = before.players.find((p) => p.id === player.id);
+    if (!prev || playerSnapshotChanged(prev, player)) {
+      dirty.add(player.id);
+    }
+  }
+  return dirty;
 }
 
 export async function createLobby(
@@ -246,16 +284,17 @@ export async function performLobbyAction(
   if (!snapshot) return null;
 
   const next = applyLobbyAction(snapshot, playerId, action);
-  const ok = await saveLobbySnapshot(next);
+  const dirtyPlayerIds = getDirtyPlayerIds(snapshot, next);
+  const ok = await saveLobbySnapshot(next, dirtyPlayerIds);
   return ok ? next : null;
 }
 
 export async function heartbeatLobby(
   lobbyId: string,
   playerId: string,
-): Promise<boolean> {
+): Promise<LobbySnapshot | null> {
   const supabase = getSupabaseServerClient();
-  if (!supabase) return false;
+  if (!supabase) return null;
 
   const now = new Date().toISOString();
   const { error } = await supabase
@@ -266,16 +305,24 @@ export async function heartbeatLobby(
 
   if (error) {
     console.error("Heartbeat error:", error.message);
-    return false;
+    return null;
   }
 
-  const snapshot = await loadLobbySnapshot(lobbyId);
-  if (!snapshot || snapshot.lobby.status !== "waiting") return true;
+  const { data: lobbyRow, error: lobbyError } = await supabase
+    .from("lobbies")
+    .select("status")
+    .eq("id", lobbyId)
+    .single();
 
-  if (snapshot.lobby.host_player_id !== playerId) return true;
+  if (lobbyError || !lobbyRow || lobbyRow.status !== "waiting") return null;
+
+  const snapshot = await loadLobbySnapshot(lobbyId);
+  if (!snapshot) return null;
+
+  if (snapshot.lobby.host_player_id !== playerId) return snapshot;
 
   const host = snapshot.players.find((p) => p.id === playerId);
-  if (!host) return true;
+  if (!host) return snapshot;
 
   const staleMs = 90_000;
   const activePlayers = snapshot.players.filter((p) => {
@@ -287,7 +334,7 @@ export async function heartbeatLobby(
     activePlayers.some((p) => p.id === snapshot.lobby.host_player_id) ||
     activePlayers.length === 0
   ) {
-    return true;
+    return snapshot;
   }
 
   const newHost = [...activePlayers].sort(
@@ -303,7 +350,12 @@ export async function heartbeatLobby(
     })
     .eq("id", lobbyId);
 
-  return !hostError;
+  if (hostError) {
+    console.error("Heartbeat host transfer error:", hostError.message);
+    return snapshot;
+  }
+
+  return loadLobbySnapshot(lobbyId);
 }
 
 export { LobbyActionError };

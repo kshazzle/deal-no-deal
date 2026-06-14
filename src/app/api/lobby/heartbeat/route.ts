@@ -25,13 +25,12 @@ export async function POST(request: Request) {
       );
     }
 
-    await heartbeatLobby(lobbyId, playerId);
-    const snapshot = await loadLobbySnapshot(lobbyId);
-    if (!snapshot) {
-      return Response.json({ error: "Lobby not found" }, { status: 404 });
+    const snapshot = await heartbeatLobby(lobbyId, playerId);
+    if (snapshot) {
+      return snapshotResponse(snapshot, playerId);
     }
 
-    return snapshotResponse(snapshot, playerId);
+    return Response.json({ ok: true, playerId });
   } catch (error) {
     return lobbyErrorResponse(error);
   }

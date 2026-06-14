@@ -18,13 +18,14 @@ export function isLobbyRealtimeConfigured(): boolean {
 
 export function subscribeLobby(
   lobbyId: string,
-  onUpdate: (snapshot: Partial<LobbySnapshot>) => void,
+  onUpdate: (
+    snapshot: Partial<LobbySnapshot> & { playerUpdates?: LobbyPlayerRow[] },
+  ) => void,
 ): () => void {
   const supabase = getBrowserSupabase();
   if (!supabase) return () => {};
 
   let channel: RealtimeChannel | null = null;
-  let playerRefetchTimer: ReturnType<typeof setTimeout> | null = null;
 
   channel = supabase
     .channel(`lobby:${lobbyId}`)
@@ -52,29 +53,19 @@ export function subscribeLobby(
         table: "lobby_players",
         filter: `lobby_id=eq.${lobbyId}`,
       },
-      async () => {
-        if (playerRefetchTimer) clearTimeout(playerRefetchTimer);
-        playerRefetchTimer = setTimeout(async () => {
-          const { data } = await supabase
-            .from("lobby_players")
-            .select("*")
-            .eq("lobby_id", lobbyId)
-            .order("seat_order");
-
-          if (data) {
-            onUpdate({
-              players: data.map((row) =>
-                parseLobbyPlayerRow(row as Record<string, unknown>),
-              ),
-            });
-          }
-        }, 150);
+      (payload) => {
+        if (payload.new && typeof payload.new === "object") {
+          onUpdate({
+            playerUpdates: [
+              parseLobbyPlayerRow(payload.new as Record<string, unknown>),
+            ],
+          });
+        }
       },
     )
     .subscribe();
 
   return () => {
-    if (playerRefetchTimer) clearTimeout(playerRefetchTimer);
     if (channel) void supabase.removeChannel(channel);
   };
 }
@@ -86,6 +77,16 @@ export type LobbyApiResponse = {
   lobby: LobbyRow;
   players: LobbyPlayerRow[];
 };
+
+export type LobbyHeartbeatResponse =
+  | LobbyApiResponse
+  | { ok: true; playerId: string };
+
+export function isLobbyApiResponse(
+  data: LobbyHeartbeatResponse,
+): data is LobbyApiResponse {
+  return "lobby" in data && "players" in data;
+}
 
 async function parseResponse(res: Response): Promise<LobbyApiResponse> {
   const data = await res.json();
@@ -149,11 +150,19 @@ export async function apiLobbyAction(
 export async function apiLobbyHeartbeat(
   lobbyId: string,
   playerId: string,
-): Promise<LobbyApiResponse> {
+): Promise<LobbyHeartbeatResponse> {
   const res = await fetch("/api/lobby/heartbeat", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ lobbyId, playerId }),
   });
-  return parseResponse(res);
+  const data = (await res.json()) as LobbyHeartbeatResponse;
+  if (!res.ok) {
+    throw new Error(
+      "error" in data && typeof data.error === "string"
+        ? data.error
+        : "Request failed",
+    );
+  }
+  return data;
 }
